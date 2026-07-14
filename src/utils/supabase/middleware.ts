@@ -101,7 +101,17 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.rewrite(rewriteUrl)
   }
 
-  // Refresh session if expired (only for main domain)
+  // Only run session/suspension checks on pages that require authentication or auth-redirection
+  const requiresAuthCheck = path.startsWith('/dashboard') || 
+                            path === '/' || 
+                            path.startsWith('/login') || 
+                            path.startsWith('/signup')
+
+  if (!requiresAuthCheck) {
+    return supabaseResponse
+  }
+
+  // Refresh session if expired (only for main domain and matched pages)
   const {
     data: { user },
   } = await supabase.auth.getUser()

@@ -1,6 +1,6 @@
 import React from 'react'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/utils/supabase/server'
+import { getCachedUser, getCachedProfile } from '@/utils/supabase/server'
 import Sidebar from './Sidebar'
 
 export const dynamic = 'force-dynamic'
@@ -10,23 +10,17 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createClient()
-
   // Get active session user
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getCachedUser()
 
   if (!user) {
     redirect('/login')
   }
 
   // Fetch the public.users record
-  const { data: profile } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', user.id)
-    .single()
+  const { data: profile } = await getCachedProfile(user.id)
 
   const fullName = profile?.full_name || 'Auric Member'
   const userEmail = user.email || ''

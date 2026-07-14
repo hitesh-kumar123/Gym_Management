@@ -1,7 +1,7 @@
 import React from 'react'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/utils/supabase/server'
+import { createClient, getCachedUser, getCachedProfile } from '@/utils/supabase/server'
 import MemberDashboard from './MemberDashboard'
 
 export const dynamic = 'force-dynamic'
@@ -12,18 +12,14 @@ export default async function DashboardPage() {
   // Get current session
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getCachedUser()
 
   if (!user) {
     redirect('/login')
   }
 
   // Fetch user profile info
-  const { data: profile } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', user.id)
-    .single()
+  const { data: profile } = await getCachedProfile(user.id)
 
   const fullName = profile?.full_name || 'Auric User'
   const userRole = profile?.role || 'Member'
@@ -69,18 +65,16 @@ export default async function DashboardPage() {
   }
 
   // Conditional Rendering: ADMIN / MANAGER Role
-  // Let's load platform metrics to show in the Admin welcome shell
-  const { count: totalUsers } = await supabase
-    .from('users')
-    .select('*', { count: 'exact', head: true })
+  // Let's load platform metrics to show in the Admin welcome shell in parallel
+  const [usersRes, formsRes, productsRes] = await Promise.all([
+    supabase.from('users').select('*', { count: 'exact', head: true }),
+    supabase.from('signup_forms').select('*', { count: 'exact', head: true }),
+    supabase.from('products').select('*', { count: 'exact', head: true }),
+  ])
 
-  const { count: totalForms } = await supabase
-    .from('signup_forms')
-    .select('*', { count: 'exact', head: true })
-
-  const { count: totalProducts } = await supabase
-    .from('products')
-    .select('*', { count: 'exact', head: true })
+  const totalUsers = usersRes.count
+  const totalForms = formsRes.count
+  const totalProducts = productsRes.count
 
   return (
     <main className="flex-1 p-10 relative overflow-hidden">
